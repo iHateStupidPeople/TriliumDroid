@@ -180,6 +180,19 @@ object Branches {
 		branches[branch.id]?.expanded = newValue
 	}
 
+	/**
+	 * Collapse every branch (so only top-level notes are shown). The root note is
+	 * kept expanded so its direct children remain visible.
+	 */
+	suspend fun collapseAll() = withContext(Dispatchers.IO) {
+		for (branch in branches.values) {
+			if (branch.expanded && branch.note != Notes.ROOT) {
+				DB.update(branch.id, Pair("isExpanded", false))
+				branch.expanded = false
+			}
+		}
+	}
+
 	suspend fun moveBranch(branch: Branch, newParent: Branch, newPosition: Int) =
 		withContext(Dispatchers.IO) {
 			Log.i(

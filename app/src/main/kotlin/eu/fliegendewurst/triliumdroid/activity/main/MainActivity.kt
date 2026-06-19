@@ -14,6 +14,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.webkit.ConsoleMessage
+import android.widget.Toast
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.AdapterView.OnItemClickListener
@@ -103,6 +104,9 @@ class MainActivity : AppCompatActivity() {
 
 	var tree: TreeItemAdapter? = null
 
+	/** When set, the next [load] opens the tree drawer (used on startup to reveal the restored note). */
+	var openTreeOnNextLoad = false
+
 	companion object {
 		private const val TAG = "MainActivity"
 		const val JUMP_TO_NOTE_ENTRY = "JUMP_TO_NOTE_ENTRY"
@@ -144,6 +148,9 @@ class MainActivity : AppCompatActivity() {
 			controller.noteTreeClicked(this, it)
 		}, {
 			controller.noteTreeClickedLong(this, it)
+		}, {
+			// tap the expand/collapse chevron -> toggle this folder
+			controller.noteTreeClickedLong(this, it)
 		})
 
 		binding.pager.adapter = object : FragmentStateAdapter(this) {
@@ -164,6 +171,9 @@ class MainActivity : AppCompatActivity() {
 						}
 						it.binding.buttonJournal.setOnClickListener {
 							controller.journalSelect(this@MainActivity)
+						}
+						it.binding.buttonCollapseAll.setOnClickListener {
+							controller.collapseAll(this@MainActivity)
 						}
 						for (buttonId in Preferences.prefs.all.keys.filter { pref ->
 							pref.startsWith(
@@ -197,7 +207,7 @@ class MainActivity : AppCompatActivity() {
 								}
 								vi!!.findViewById<TextView>(R.id.note_icon).text =
 									Icon.getUnicodeCharacter("bx bx-map-alt")
-								val button = vi.findViewById<Button>(R.id.label)
+								val button = vi.findViewById<TextView>(R.id.label)
 								button.text = type
 								button.setOnClickListener {
 									if (type == getString(R.string.action_note_map)) {
@@ -483,6 +493,22 @@ class MainActivity : AppCompatActivity() {
 				binding.fab.show()
 			}
 		}
+	}
+
+	/** Distraction-free reading mode: hides the toolbar + FABs so nothing covers the note. */
+	var fullScreen = false
+
+	fun enterFullScreen() {
+		fullScreen = true
+		// hide only the FABs (hiding the toolbar collapses the note content area,
+		// since it's anchored below the toolbar in the RelativeLayout)
+		fixVisibilityFABs(true)
+		Toast.makeText(this, R.string.toast_full_screen_hint, Toast.LENGTH_SHORT).show()
+	}
+
+	fun exitFullScreen() {
+		fullScreen = false
+		fixVisibilityFABs(false)
 	}
 
 	fun showFragment(frag: Fragment, hideFabs: Boolean) {
@@ -812,7 +838,13 @@ class MainActivity : AppCompatActivity() {
 			} else {
 				getNoteFragment().load(noteContent, content)
 			}
-			binding.drawerLayout.closeDrawers()
+			if (openTreeOnNextLoad) {
+				// startup: reveal the restored note in the tree instead of closing
+				openTreeOnNextLoad = false
+				openDrawerTree()
+			} else {
+				binding.drawerLayout.closeDrawers()
+			}
 			refreshTitle(noteContent)
 			if (branch != null) {
 				scrollTreeToBranch(branch)

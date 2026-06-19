@@ -1,18 +1,15 @@
 package eu.fliegendewurst.triliumdroid
 
+import android.graphics.Color
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import eu.fliegendewurst.triliumdroid.activity.main.MainActivity
 import eu.fliegendewurst.triliumdroid.data.Branch
 import eu.fliegendewurst.triliumdroid.data.NoteId
 import eu.fliegendewurst.triliumdroid.database.Notes
@@ -24,14 +21,24 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Adapter for the note tree view.
+ *
+ * @param onClick        invoked when a row's label is tapped (open the note)
+ * @param onLongClick    invoked on long-press of a row's label
+ * @param onToggleExpand invoked when the expand/collapse chevron of a folder is tapped
  */
 class TreeItemAdapter(
 	private val onClick: (Branch) -> Unit,
 	private val onLongClick: (Branch) -> Unit,
+	// no-op default so call sites that don't manage a live tree (e.g. the
+	// jump-to-note / select-note dialogs) keep compiling with two arguments
+	private val onToggleExpand: (Branch) -> Unit = {},
 ) :
 	ListAdapter<Pair<Branch, Int>, TreeItemAdapter.TreeItemViewHolder>(TreeItemDiffCallback) {
 	companion object {
 		private const val TAG = "TreeItemAdapter"
+
+		// per-depth indentation, in dp
+		private const val INDENT_DP = 16
 	}
 
 	private var selectedNote: NoteId? = null
@@ -120,31 +127,39 @@ class TreeItemAdapter(
 		itemView: View,
 		val onClick: (Branch) -> Unit,
 		val onLongClick: (Branch) -> Unit,
+		val onToggleExpand: (Branch) -> Unit,
 	) :
 		RecyclerView.ViewHolder(itemView) {
 		fun bind(item: Pair<Branch, Int>) {
 			val note = runBlocking { Notes.getNote(item.first.note) }
+
+			// note / folder icon
 			val noteIcon = note?.icon()
-			var setNoteIcon = false
 			if (noteIcon != null && noteIcon != "bx bx-file-blank") {
 				binding.noteIcon.text = Icon.getUnicodeCharacter(noteIcon)
-				setNoteIcon = true
 			} else {
 				binding.noteIcon.text = ""
 			}
 			binding.label.text = note?.title() ?: item.first.note.rawId()
-			val params = binding.label.layoutParams
-			val params2 = binding.noteIcon.layoutParams
-			if (params is ViewGroup.MarginLayoutParams && params2 is ViewGroup.MarginLayoutParams) {
-				params.leftMargin = item.second * 20
-				if (setNoteIcon) {
-					binding.label.updatePadding(left = itemView.resources.getDimensionPixelOffset(R.dimen.section_margin))
-				} else {
-					// guessed
-					binding.label.updatePadding(left = itemView.resources.getDimensionPixelOffset(R.dimen.normal_margin))
-				}
-				params2.leftMargin = item.second * 20
+
+			// indent the whole row by depth
+			val density = itemView.resources.displayMetrics.density
+			val indentPx = (item.second * INDENT_DP * density).toInt()
+			itemView.setPaddingRelative(indentPx, 0, 0, 0)
+
+			// expand/collapse chevron — only for folders (notes that have children)
+			val isFolder = note?.children?.isNotEmpty() == true
+			if (isFolder) {
+				binding.expandArrow.visibility = View.VISIBLE
+				binding.expandArrow.text = if (item.first.expanded) "▾" else "▸"
+				binding.expandArrow.setOnClickListener { onToggleExpand(item.first) }
+			} else {
+				// keep the space so labels line up with folder rows
+				binding.expandArrow.visibility = View.INVISIBLE
+				binding.expandArrow.text = ""
+				binding.expandArrow.setOnClickListener(null)
 			}
+
 			binding.label.isLongClickable = true
 			binding.label.setOnClickListener { onClick(item.first) }
 			binding.label.setOnLongClickListener {
@@ -157,36 +172,30 @@ class TreeItemAdapter(
 	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TreeItemViewHolder {
 		val binding =
 			ItemTreeNoteBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-		return TreeItemViewHolder(binding, binding.root, onClick, onLongClick)
+		return TreeItemViewHolder(binding, binding.root, onClick, onLongClick, onToggleExpand)
 	}
 
 	override fun onBindViewHolder(holder: TreeItemViewHolder, position: Int) {
 		val item = getItem(position)
 		holder.bind(item)
-		val button = holder.itemView.findViewById<Button>(R.id.label)
+		val label = holder.itemView.findViewById<TextView>(R.id.label)
 		val icon = holder.itemView.findViewById<TextView>(R.id.note_icon)
-		// make sure entries in the "jump to note" dialog are wide
-		if (item.first.id.rawId() == MainActivity.JUMP_TO_NOTE_ENTRY) {
-			button.layoutParams = FrameLayout.LayoutParams(
-				FrameLayout.LayoutParams.MATCH_PARENT,
-				FrameLayout.LayoutParams.WRAP_CONTENT
-			)
-		}
-		// highlight the selected note
+		val arrow = holder.itemView.findViewById<TextView>(R.id.expand_arrow)
+		// highlight the selected note across the whole row
 		if (item.first.note == selectedNote) {
-			button
-				.backgroundTintList =
-				ContextCompat.getColorStateList(holder.itemView.context, R.color.tree_selected)
-			val c = holder.itemView.resources.getColor(R.color.tree_selected_text)
-			button.setTextColor(c)
+			holder.itemView.setBackgroundColor(
+				ContextCompat.getColor(holder.itemView.context, R.color.tree_selected)
+			)
+			val c = ContextCompat.getColor(holder.itemView.context, R.color.tree_selected_text)
+			label.setTextColor(c)
 			icon.setTextColor(c)
+			arrow.setTextColor(c)
 		} else {
-			button
-				.backgroundTintList =
-				ContextCompat.getColorStateList(holder.itemView.context, R.color.tree_normal)
-			val c = holder.itemView.resources.getColor(R.color.tree_normal_text)
-			button.setTextColor(c)
+			holder.itemView.setBackgroundColor(Color.TRANSPARENT)
+			val c = ContextCompat.getColor(holder.itemView.context, R.color.tree_normal_text)
+			label.setTextColor(c)
 			icon.setTextColor(c)
+			arrow.setTextColor(c)
 		}
 	}
 
@@ -202,13 +211,11 @@ class TreeItemAdapter(
 			oldItem: Pair<Branch, Int>,
 			newItem: Pair<Branch, Int>
 		): Boolean {
-			/* TODO: this is where expanded tree items need to be handled
-			if (Cache.branchesDirty.contains(newItem.first.id)) {
-				Cache.branchesDirty.remove(newItem.first.id)
-				return false
-			}
-			 */
-			return oldItem.first.id == newItem.first.id
+			// Branch is mutated in place (e.g. expanded toggled), so old and new
+			// wrap the same instance and we cannot detect the change here. Force a
+			// rebind of matched rows so the chevron / indentation always reflect
+			// current state. New/removed rows still animate via areItemsTheSame.
+			return false
 		}
 	}
 }

@@ -249,6 +249,10 @@ class MainController {
 	}
 
 	fun handleOnBackPressed(activity: MainActivity) {
+		if (activity.fullScreen) {
+			activity.exitFullScreen()
+			return
+		}
 		if (noteHistory.goBack(activity)) {
 			activity.finish()
 		}
@@ -273,6 +277,11 @@ class MainController {
 	fun doMenuAction(activity: MainActivity, actionId: Int): Boolean = when (actionId) {
 		R.id.action_note_metadata -> {
 			activity.openDrawerMetadata()
+			true
+		}
+
+		R.id.action_full_screen -> {
+			activity.enterFullScreen()
 			true
 		}
 
@@ -599,14 +608,22 @@ class MainController {
 	 */
 	fun newNote(activity: MainActivity) {
 		val note = activity.getNoteLoaded()
-		if (note == null) {
-			Toast.makeText(
-				activity, activity.getString(R.string.toast_no_note),
-				Toast.LENGTH_LONG
-			).show()
+		if (note != null) {
+			CreateNewNoteDialog.showDialog(activity, true, note)
 			return
 		}
-		CreateNewNoteDialog.showDialog(activity, true, note)
+		// nothing loaded (e.g. root / fresh sync) — default to creating a child of root
+		activity.lifecycleScope.launch {
+			val root = Notes.getNote(Notes.ROOT)
+			if (root == null) {
+				Toast.makeText(
+					activity, activity.getString(R.string.toast_no_note),
+					Toast.LENGTH_LONG
+				).show()
+				return@launch
+			}
+			CreateNewNoteDialog.showDialog(activity, true, root)
+		}
 	}
 
 	/**
@@ -684,6 +701,16 @@ class MainController {
 			Branches.toggleBranch(branch)
 		}
 		activity.refreshTree()
+	}
+
+	/**
+	 * Collapse the entire note tree to its top level.
+	 */
+	fun collapseAll(activity: MainActivity) {
+		activity.lifecycleScope.launch {
+			Branches.collapseAll()
+			activity.refreshTree()
+		}
 	}
 
 	fun addNotePath(activity: MainActivity) {
@@ -835,9 +862,17 @@ class MainController {
 			activity.refreshTree()
 			if (resetView) {
 				val lastNote = Preferences.lastNote()
-				// first use: open the drawer
+				// first use after sync: load the root note AND open the tree, so the
+				// tree stays reachable (avoids a "(nothing loaded)" dead-end where the
+				// open-tree FAB is hidden and only an edge-swipe can re-open it)
 				if (lastNote == null && DB.lastSync != null) {
-					activity.openDrawerTree()
+					val rootNote = Notes.getNote(Notes.ROOT)
+					if (rootNote != null) {
+						activity.openTreeOnNextLoad = true
+						navigateTo(activity, rootNote, rootNote.branches.firstOrNull())
+					} else {
+						activity.openDrawerTree()
+					}
 					return@launch
 				}
 				var n = firstNote ?: lastNote
@@ -845,6 +880,8 @@ class MainController {
 					n = Notes.ROOT // may happen in case of new database or note deleted
 				}
 				val note = Notes.getNote(n) ?: return@launch
+				// on startup, reveal the restored note in the tree drawer
+				activity.openTreeOnNextLoad = true
 				navigateTo(activity, note, note.branches.firstOrNull())
 			} else {
 				val noteId = activity.getNoteFragment().getNoteId() ?: return@launch

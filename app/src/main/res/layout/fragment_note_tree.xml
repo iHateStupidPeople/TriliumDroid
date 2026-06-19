@@ -55,6 +55,13 @@
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/button_journal"
                 android:src="@drawable/bx_calendar" />
+
+            <ImageButton
+                android:id="@+id/button_collapse_all"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/button_collapse_all"
+                android:src="@drawable/ic_unfold_less" />
         </LinearLayout>
     </HorizontalScrollView>
 </RelativeLayout>

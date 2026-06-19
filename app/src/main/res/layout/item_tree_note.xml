@@ -1,27 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
+<!--
+  One row of the note tree. Indentation (depth) is applied programmatically as
+  start-padding on this root in TreeItemAdapter. The expand/collapse chevron is
+  only shown for notes that have children (folders); it keeps its width when
+  hidden so labels stay aligned.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="40dp">
+    android:layout_height="40dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
 
-    <Button
-        android:id="@+id/label"
-        android:layout_width="wrap_content"
-        android:layout_height="40dp"
-        android:ellipsize="end"
-        android:gravity="start|center_vertical"
-        android:paddingLeft="@dimen/section_margin"
-        android:singleLine="true"
+    <TextView
+        android:id="@+id/expand_arrow"
+        android:layout_width="36dp"
+        android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
         android:textColor="@color/foreground"
-        tools:ignore="RtlHardcoded,RtlSymmetry" />
+        android:textSize="16sp" />
 
     <TextView
         android:id="@+id/note_icon"
         android:layout_width="wrap_content"
-        android:layout_height="40dp"
-        android:elevation="7dp"
+        android:layout_height="match_parent"
         android:fontFamily="@font/boxicons"
+        android:gravity="center_vertical" />
+
+    <TextView
+        android:id="@+id/label"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:clickable="true"
+        android:ellipsize="end"
+        android:focusable="true"
         android:gravity="start|center_vertical"
-        android:paddingLeft="@dimen/normal_margin"
-        tools:ignore="RtlHardcoded,RtlSymmetry" />
-</FrameLayout>
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:singleLine="true"
+        android:textColor="@color/foreground" />
+</LinearLayout>

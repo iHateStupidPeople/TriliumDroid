@@ -177,6 +177,9 @@
     <string name="action_note_metadata">Note metadata</string>
     <string name="toast_ssl_certificate">Restart sync to accept new certificate</string>
     <string name="button_journal">Select journal date</string>
+    <string name="button_collapse_all">Collapse all folders</string>
+    <string name="action_full_screen">Full screen</string>
+    <string name="toast_full_screen_hint">Press back to exit full screen</string>
     <string name="toast_no_journal_found">No journal found!</string>
     <string name="app_version">App version:</string>
     <!-- FAB IDs: showNoteTree", "jumpToNote", "noteNavigation", "editNote", "shareNote", "deleteNote", "noteMap", "sync" -->

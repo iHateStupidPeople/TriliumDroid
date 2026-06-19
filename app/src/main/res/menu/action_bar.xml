@@ -21,6 +21,11 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_full_screen"
+        android:title="@string/action_full_screen"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_execute"
         android:icon="@drawable/bx_play"
         android:title="@string/action_execute"
