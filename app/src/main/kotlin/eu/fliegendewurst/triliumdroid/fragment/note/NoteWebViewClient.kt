@@ -36,6 +36,15 @@ class NoteWebViewClient(
 ) : WebViewClient() {
 	companion object {
 		private const val TAG = "NoteWebViewClient"
+
+		// Trilium "link-mention" chips (opengraph link previews) carry the address in
+		// their data-url / data-title attributes and have only &nbsp; as visible text;
+		// the desktop CKEditor paints them into a chip. We have no such widget, so they
+		// render blank here — see renderLinkMentions().
+		private val LINK_MENTION_RX =
+			Regex("<span class=\"link-mention\"[^>]*>.*?</span>", RegexOption.DOT_MATCHES_ALL)
+		private val DATA_URL_RX = Regex("data-url=\"([^\"]*)\"")
+		private val DATA_TITLE_RX = Regex("data-title=\"([^\"]*)\"")
 	}
 
 	override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -356,6 +365,11 @@ class NoteWebViewClient(
 				}
 			}
 			if (mime == "text/html") {
+				// Render Trilium "link-mention" chips as plain clickable links — without
+				// CKEditor's widget their empty span would otherwise show blank.
+				if (data.findFirst("link-mention".encodeToByteArray()) != -1) {
+					data = renderLinkMentions(data.decodeToString()).encodeToByteArray()
+				}
 				// we don't want Quirks Mode
 				data = "<!DOCTYPE html>\n".encodeToByteArray() + data
 				// LaTeX rendering hack
@@ -412,6 +426,24 @@ class NoteWebViewClient(
 			"arbitrary internet access not allowed in TriliumDroid sandbox".byteInputStream()
 		)
 	}
+
+	/**
+	 * Rewrite Trilium "link-mention" chips into plain <a> links. Their visible content
+	 * is only &nbsp; (the URL lives in data-url, a short label in data-title), so the
+	 * WebView shows them blank. We emit a normal clickable link showing the full URL,
+	 * falling back to the label, then to nothing if neither attribute is present.
+	 */
+	private fun renderLinkMentions(html: String): String =
+		LINK_MENTION_RX.replace(html) { m ->
+			val tag = m.value
+			val url = DATA_URL_RX.find(tag)?.groupValues?.get(1).orEmpty()
+			val title = DATA_TITLE_RX.find(tag)?.groupValues?.get(1).orEmpty()
+			when {
+				url.isNotEmpty() -> "<a href=\"$url\">$url</a>"
+				title.isNotEmpty() -> title
+				else -> ""
+			}
+		}
 
 	private fun notFound(mime: String) = WebResourceResponse(
 		mime,
