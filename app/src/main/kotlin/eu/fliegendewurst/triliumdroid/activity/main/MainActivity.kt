@@ -99,7 +99,6 @@ class MainActivity : AppCompatActivity() {
 	private var shareVisible: Boolean = false
 	private var deleteVisible: Boolean = true
 
-	private var hideLeftFAB = false
 	private var hideRightFAB = false
 
 	var tree: TreeItemAdapter? = null
@@ -137,8 +136,14 @@ class MainActivity : AppCompatActivity() {
 		val toolbar = binding.toolbar
 		toolbar.title = ""
 		setSupportActionBar(toolbar)
+		// Tap the toolbar icon to open the note tree; long-press to change the note's icon
+		// (the note-icon picker no longer has a dedicated button).
 		binding.toolbarIcon.setOnClickListener {
+			openDrawerTree()
+		}
+		binding.toolbarIcon.setOnLongClickListener {
 			controller.titleIconClicked(this)
+			true
 		}
 		binding.toolbarTitle.setOnClickListener {
 			controller.titleClicked(this)
@@ -272,12 +277,7 @@ class MainActivity : AppCompatActivity() {
 			val action = ConfigureFabsDialog.getRightAction()
 			performAction(action ?: return@setOnClickListener)
 		}
-		binding.fabTree.setOnClickListener {
-			val action = ConfigureFabsDialog.getLeftAction()
-			performAction(action ?: return@setOnClickListener)
-		}
-		// hide FABs until ready
-		binding.fabTree.hide()
+		// hide FAB until ready
 		binding.fab.hide()
 
 		onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -294,11 +294,6 @@ class MainActivity : AppCompatActivity() {
 			binding.fab.setImageResource(ConfigureFabsDialog.getIcon(rightAction))
 		}
 		hideRightFAB = rightAction == null
-		val leftAction = ConfigureFabsDialog.getLeftAction()
-		if (leftAction != null) {
-			binding.fabTree.setImageResource(ConfigureFabsDialog.getIcon(leftAction))
-		}
-		hideLeftFAB = leftAction == null
 		controller.onStart(this)
 	}
 
@@ -483,12 +478,8 @@ class MainActivity : AppCompatActivity() {
 
 	fun fixVisibilityFABs(hideFabs: Boolean) {
 		if (hideFabs) {
-			binding.fabTree.hide()
 			binding.fab.hide()
 		} else {
-			if (!hideLeftFAB) {
-				binding.fabTree.show()
-			}
 			if (!hideRightFAB) {
 				binding.fab.show()
 			}

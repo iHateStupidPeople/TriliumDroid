@@ -95,31 +95,37 @@ object Blobs {
 		if (it != null) {
 			return@withContext it
 		}
-		DB.internalGetDatabase()!!.query(
-			"blobs",
-			arrayOf(
-				"content", "dateModified", "utcDateModified"
-			),
-			"blobId = ?",
-			arrayOf(id.id),
-			null, null, null
-		).use {
-			if (it.moveToNext()) {
-				val content: ByteArray = if (it.getType(0) == FIELD_TYPE_BLOB) {
-					it.getBlob(0)
-				} else {
-					val contentStr = it.getStringOrNull(0)
-					if (contentStr == null) {
-						Log.e(TAG, "blob $id has NULL content")
+		// Use CursorFactory's large (16 MB) CursorWindow so multi-MB attachments/files load;
+		// the default window is ~2 MB, which truncates/throws on larger blobs (e.g. PDFs).
+		DB.CursorFactory.selectionArgs = arrayOf(id.id)
+		try {
+			DB.rawQueryWithFactory(
+				DB.CursorFactory,
+				"SELECT content, dateModified, utcDateModified FROM blobs WHERE blobId = ?",
+				arrayOf(id.id),
+				"blobs"
+			).use {
+				if (it.moveToNext()) {
+					val content: ByteArray = if (it.getType(0) == FIELD_TYPE_BLOB) {
+						it.getBlob(0)
+					} else {
+						val contentStr = it.getStringOrNull(0)
+						if (contentStr == null) {
+							Log.e(TAG, "blob $id has NULL content")
+						}
+						(contentStr ?: "").encodeToByteArray()
 					}
-					(contentStr ?: "").encodeToByteArray()
+					val dateModified = it.getString(1)
+					val utcDateModified = it.getString(2)
+					val blob = Blob(id, content, dateModified, utcDateModified)
+					blobCache[id.id] = blob
+					return@withContext blob
 				}
-				val dateModified = it.getString(1)
-				val utcDateModified = it.getString(2)
-				val blob = Blob(id, content, dateModified, utcDateModified)
-				blobCache[id.id] = blob
-				return@withContext blob
 			}
+		} catch (e: android.database.sqlite.SQLiteException) {
+			// e.g. "Row too big to fit into CursorWindow" for blobs larger than the 16 MB window
+			Log.e(TAG, "failed to load blob $id (too large?)", e)
+			return@withContext null
 		}
 		Log.w(TAG, "cannot find blobId = ${id.id}")
 		return@withContext null

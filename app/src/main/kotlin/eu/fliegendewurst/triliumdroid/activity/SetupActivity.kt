@@ -1,8 +1,6 @@
 package eu.fliegendewurst.triliumdroid.activity
 
-import android.app.UiModeManager
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.widget.EditText
@@ -93,43 +91,32 @@ class SetupActivity : AppCompatActivity() {
 				.show()
 		}
 		binding.buttonChangeDayNight.setOnClickListener {
+			// map the three menu rows to AppCompatDelegate night-mode constants
+			val modes = intArrayOf(
+				AppCompatDelegate.MODE_NIGHT_NO,       // Day / Light
+				AppCompatDelegate.MODE_NIGHT_YES,      // Night / Dark
+				AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM // Automatic / System
+			)
+			val current = modes.indexOf(Preferences.nightMode())
 			AlertDialog.Builder(this)
 				.setSingleChoiceItems(
 					arrayOf(
 						resources.getString(R.string.theme_day),
 						resources.getString(R.string.theme_night),
 						resources.getString(R.string.theme_auto)
-					), -1
+					), current
 				) { dialog, n ->
-					lifecycleScope.launch {
-						val newValue = when (n) {
-							0 -> {
-								UiModeManager.MODE_NIGHT_NO
-							}
-
-							1 -> {
-								UiModeManager.MODE_NIGHT_YES
-							}
-
-							2 -> {
-								UiModeManager.MODE_NIGHT_AUTO
-							}
-
-							else -> null
-						}
-						if (newValue != null) {
-							if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-								this@SetupActivity.getSystemService(UiModeManager::class.java)
-									.setApplicationNightMode(newValue)
-							} else {
-								AppCompatDelegate.setDefaultNightMode(newValue)
-							}
-						}
+					val newValue = modes.getOrNull(n)
+					if (newValue != null) {
+						// persist the choice, then apply it app-wide (TriliumApp re-applies it on
+						// startup so it survives leaving this screen and restarting the app)
+						Preferences.setNightMode(newValue)
+						AppCompatDelegate.setDefaultNightMode(newValue)
 					}
 					dialog.dismiss()
 				}
 				.setNegativeButton(android.R.string.cancel, null)
-				.setTitle(R.string.label_set_ui_language)
+				.setTitle(R.string.label_set_ui_theme)
 				.show()
 		}
 		binding.buttonChangeTextSize.setOnClickListener {

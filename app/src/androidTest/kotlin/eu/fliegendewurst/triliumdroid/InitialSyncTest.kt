@@ -360,9 +360,9 @@ class InitialSyncTest {
 		// wait for note to load
 		Thread.sleep(5000)
 
-		// click on note icon
+		// long-press the note icon (a tap now opens the note tree)
 		onView(withId(R.id.toolbar_icon))
-			.perform(click())
+			.perform(longClick())
 		// wait for dialog to load
 		Thread.sleep(5000)
 		saveScreenshot() // shows: dialog

@@ -17,6 +17,7 @@ import eu.fliegendewurst.triliumdroid.data.NoteId
 import eu.fliegendewurst.triliumdroid.database.Attachments
 import eu.fliegendewurst.triliumdroid.database.Cache
 import eu.fliegendewurst.triliumdroid.database.Notes
+import eu.fliegendewurst.triliumdroid.service.AttachmentOpener
 import eu.fliegendewurst.triliumdroid.fragment.note.NoteFragment.Companion.WEBVIEW_DOMAIN
 import eu.fliegendewurst.triliumdroid.fragment.note.NoteFragment.Companion.WEBVIEW_HOST
 import eu.fliegendewurst.triliumdroid.util.Assets
@@ -45,17 +46,41 @@ class NoteWebViewClient(
 			Regex("<span class=\"link-mention\"[^>]*>.*?</span>", RegexOption.DOT_MATCHES_ALL)
 		private val DATA_URL_RX = Regex("data-url=\"([^\"]*)\"")
 		private val DATA_TITLE_RX = Regex("data-title=\"([^\"]*)\"")
+
+		// Trilium attachment reference link fragment: ...attachmentId=<id>
+		private val ATTACHMENT_ID_RX = Regex("attachmentId=([A-Za-z0-9]+)")
 	}
 
 	override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
 		// called when an internal link is used
 		if (url.startsWith(WEBVIEW_DOMAIN) && url.contains('#') && !url.contains("/note-editable#")) {
+			val fragment = url.substringAfterLast('#')
+			// attachment reference link, e.g.
+			// #root/<noteId>?viewMode=attachments&attachmentId=<id> — open it externally
+			// (the WebView cannot render a PDF / arbitrary file inline)
+			val attachmentId = ATTACHMENT_ID_RX.find(fragment)?.groupValues?.get(1)
+			if (attachmentId != null) {
+				val activity = getActivity() ?: return
+				activity.lifecycleScope.launch {
+					val attachment = Attachments.load(AttachmentId(attachmentId))
+					val content = attachment?.blob()?.content
+					if (attachment != null && content != null) {
+						AttachmentOpener.openExternally(
+							activity, attachment.title, attachment.mime, content
+						)
+					} else {
+						Log.w(TAG, "attachment $attachmentId has no local content")
+					}
+				}
+				return
+			}
 			val parts = url.split('/')
 			val lastPart = parts.last()
 			if (lastPart == note()?.id?.rawId()) {
 				return
 			}
-			var id = parts.last().trimStart('#')
+			// strip any ?query (e.g. ?viewMode=...) so we navigate to a real note id
+			var id = parts.last().trimStart('#').substringBefore('?')
 			if (id.contains('#')) {
 				id = id.split('#').last()
 			}
@@ -71,10 +96,24 @@ class NoteWebViewClient(
 		view: WebView?,
 		request: WebResourceRequest?
 	): Boolean {
+		val url = request?.url ?: return false
+		// file-note "Open file" button: hand the attachment to an external viewer (the WebView
+		// cannot render PDFs, archives, office documents, …)
+		if (url.host == WEBVIEW_HOST && url.pathSegments.getOrNull(0) == "open-external") {
+			val id = url.pathSegments.getOrNull(1) ?: return true
+			val activity = getActivity() ?: return true
+			activity.lifecycleScope.launch {
+				val note = Notes.getNoteWithContent(NoteId(id))
+				val content = note?.content()
+				if (note != null && content != null) {
+					AttachmentOpener.openExternally(activity, note, content)
+				}
+			}
+			return true
+		}
 		// open external sites in external browser
-		return if (request?.url?.host != WEBVIEW_HOST) {
-			val intent = Intent(Intent.ACTION_VIEW, request!!.url)
-			startActivity(intent)
+		return if (url.host != WEBVIEW_HOST) {
+			startActivity(Intent(Intent.ACTION_VIEW, url))
 			true
 		} else {
 			false

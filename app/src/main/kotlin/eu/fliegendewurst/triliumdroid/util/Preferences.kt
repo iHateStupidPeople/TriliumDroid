@@ -35,6 +35,7 @@ object Preferences {
 	private const val CSS_ASSETS_VERSION = "cssAssetsVersion"
 	private const val READ_ONLY_MODE = "readOnlyMode"
 	private const val TEXT_SIZE = "textSize"
+	private const val NIGHT_MODE = "nightMode"
 
 	fun init(applicationContext: Context) {
 		prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
@@ -123,7 +124,14 @@ object Preferences {
 	 */
 	fun textSize(): Int = prefs.getInt(TEXT_SIZE, -1)
 
-	fun isLeftAction(action: String) = prefs.getBoolean("fab_${action}_left", false)
+	/**
+	 * Persisted UI theme as an [androidx.appcompat.app.AppCompatDelegate] night-mode constant.
+	 * Defaults to MODE_NIGHT_FOLLOW_SYSTEM (-1) so the app follows the system theme until changed.
+	 */
+	fun nightMode(): Int = prefs.getInt(NIGHT_MODE, -1)
+
+	fun setNightMode(mode: Int) = prefs.edit { putInt(NIGHT_MODE, mode) }
+
 	fun isRightAction(action: String) = prefs.getBoolean("fab_${action}_right", false)
 
 	fun setHostname(hostname: String) = prefs.edit { putString(HOSTNAME, hostname) }

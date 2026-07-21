@@ -3,6 +3,7 @@ package eu.fliegendewurst.triliumdroid.fragment.note
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.os.Handler
+import android.text.Html.escapeHtml
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -123,7 +124,8 @@ class NoteFragment : Fragment(R.layout.fragment_note), NoteRelatedFragment {
 		if (note.content()?.size?.compareTo(0).let { (it ?: 0) > 0 } && arrayOf(
 				"text",
 				"code",
-				"image"
+				"image",
+				"file"
 			).contains(note.type)) {
 			share = true
 		}
@@ -139,12 +141,22 @@ class NoteFragment : Fragment(R.layout.fragment_note), NoteRelatedFragment {
 			binding.webview.loadUrl(WEBVIEW_DOMAIN + note.id.rawId())
 		} else if (note.mime.startsWith("text/") || note.mime.startsWith("image/svg") || note.type == "doc" || note.type == "book") {
 			binding.webview.loadUrl(WEBVIEW_DOMAIN + note.id.rawId())
-		} else {
+		} else if (note.mime.startsWith("image/")) {
 			binding.webview.settings.builtInZoomControls = true
 			binding.webview.settings.displayZoomControls = false
 			binding.webview.loadDataWithBaseURL(
 				WEBVIEW_DOMAIN,
 				"<meta name='viewport' content='width=device-width, initial-scale=1'><img style='max-width: 100%' src='/${note.id.rawId()}'>",
+				"text/html; charset=UTF-8",
+				"UTF-8",
+				null
+			)
+		} else {
+			// Non-image file (PDF, archive, office document, …): the WebView cannot render these,
+			// so show a small page offering to open the file with an external app.
+			binding.webview.loadDataWithBaseURL(
+				WEBVIEW_DOMAIN,
+				fileNotePlaceholderHtml(note),
 				"text/html; charset=UTF-8",
 				"UTF-8",
 				null
@@ -176,6 +188,35 @@ class NoteFragment : Fragment(R.layout.fragment_note), NoteRelatedFragment {
 		) {
 			main.handleEmptyNote()
 		}
+	}
+
+	/**
+	 * Builds the "open externally" page shown for non-image file notes. The button links to an
+	 * internal open-external URL that [NoteWebViewClient] intercepts to launch an external viewer.
+	 */
+	private fun fileNotePlaceholderHtml(note: Note): String {
+		val title = escapeHtml(note.title())
+		val mime = escapeHtml(note.mime)
+		val openLabel = escapeHtml(getString(R.string.open_attachment))
+		return """
+			<meta name='viewport' content='width=device-width, initial-scale=1'>
+			<style>
+			body{font-family:sans-serif;margin:0;padding:2em;text-align:center;color:#000;background:#fff}
+			.file-icon{font-size:4em}
+			.file-name{font-size:1.2em;font-weight:bold;margin:.5em 0;word-break:break-word}
+			.file-mime{color:#777;margin-bottom:1.5em}
+			a.open-btn{display:inline-block;padding:.7em 1.6em;background:#1a73e8;color:#fff;
+			text-decoration:none;border-radius:6px;font-size:1.1em}
+			@media (prefers-color-scheme: dark){
+			body{color:#fff;background:#000}
+			.file-mime{color:#aaa}
+			}
+			</style>
+			<div class='file-icon'>&#128206;</div>
+			<div class='file-name'>$title</div>
+			<div class='file-mime'>$mime</div>
+			<a class='open-btn' href='${WEBVIEW_DOMAIN}open-external/${note.id.rawId()}'>$openLabel</a>
+		""".trimIndent()
 	}
 
 	suspend fun refreshHeader(note: Note) {

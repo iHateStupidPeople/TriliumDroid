@@ -16,7 +16,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity.NOTIFICATION_SERVICE
-import androidx.core.content.FileProvider
 import androidx.core.text.parseAsHtml
 import androidx.lifecycle.lifecycleScope
 import com.wdullaer.materialdatetimepicker.date.DatePickerDialog
@@ -58,6 +57,7 @@ import eu.fliegendewurst.triliumdroid.fragment.NoteMapFragment
 import eu.fliegendewurst.triliumdroid.fragment.SyncErrorFragment
 import eu.fliegendewurst.triliumdroid.fragment.note.CanvasNoteFragment
 import eu.fliegendewurst.triliumdroid.fragment.note.NoteFragment
+import eu.fliegendewurst.triliumdroid.service.AttachmentOpener
 import eu.fliegendewurst.triliumdroid.service.DateNotes
 import eu.fliegendewurst.triliumdroid.service.Icon
 import eu.fliegendewurst.triliumdroid.service.ProtectedSession
@@ -73,9 +73,6 @@ import java.security.cert.CertPathValidatorException
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
-import kotlin.io.path.Path
-import kotlin.io.path.createDirectories
-import kotlin.io.path.writeBytes
 
 
 /**
@@ -364,26 +361,12 @@ class MainController {
 					} else {
 						putExtra(Intent.EXTRA_TEXT, String(content))
 					}
-				} else if (note.type == "image") {
-					var f = Path(
-						activity.cacheDir.absolutePath,
-						"images"
-					)
-					f = f.createDirectories().resolve("${note.id}.${note.mime.split('/')[1]}")
-					f.writeBytes(content)
-					val contentUri = FileProvider.getUriForFile(
-						activity,
-						activity.applicationContext.packageName + ".provider",
-						f.toFile()
-					)
-					clipData = ClipData.newRawUri("", contentUri)
-					putExtra(
-						Intent.EXTRA_STREAM,
-						contentUri
-					)
-					addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 				} else {
-					putExtra(Intent.EXTRA_TEXT, "(cannot share this note type)")
+					// image / file / other binary: share the raw bytes as a stream
+					val contentUri = AttachmentOpener.cacheContentUri(activity, note, content)
+					clipData = ClipData.newRawUri("", contentUri)
+					putExtra(Intent.EXTRA_STREAM, contentUri)
+					addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 				}
 				type = note.mime
 			}

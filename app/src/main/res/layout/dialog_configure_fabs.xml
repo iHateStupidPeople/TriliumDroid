@@ -22,13 +22,6 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_margin="@dimen/medium_margin"
-            android:text="@string/label_fab_left"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_margin="@dimen/medium_margin"
             android:paddingStart="8dp"
             android:text="@string/label_fab_right"
             android:textStyle="bold"

@@ -40,13 +40,13 @@ object ConfigureFabsDialog {
 	)
 
 	fun init() {
-		val haveLeftAction = getLeftAction() != null
 		val haveRightAction = getRightAction() != null
 		for (action in actions.keys) {
 			if (getPref(action) == null) {
 				when (action) {
 					"showNoteTree" -> {
-						setPref(action, left = !haveLeftAction, right = false, show = false)
+						// the note tree is reached via the toolbar icon; no dedicated FAB
+						setPref(action, left = false, right = false, show = false)
 					}
 
 					"jumpToNote" -> {
@@ -96,36 +96,12 @@ object ConfigureFabsDialog {
 			vi!!.findViewById<TextView>(R.id.label_fab_action).text =
 				labels[actions.keys.indexOf(action)]
 			val settingsInitial = getPref(action)!!
-			val left = vi.findViewById<RadioButton>(R.id.button_fab_left)
 			val right = vi.findViewById<RadioButton>(R.id.button_fab_right)
 			val show = vi.findViewById<CheckBox>(R.id.checkbox_fab_show)
-			left.setOnCheckedChangeListener(null)
 			right.setOnCheckedChangeListener(null)
 			show.setOnCheckedChangeListener(null)
-			left.isChecked = settingsInitial.left
 			right.isChecked = settingsInitial.right
 			show.isChecked = settingsInitial.show
-			left.setOnClickListener {
-				val isChecked = left.isChecked
-				val settings = getPref(action)!!
-				// special case: user clicks on checked radio button again
-				if (isChecked && settings.left) {
-					setPref(action, false, settings.right, settings.show)
-					left.isChecked = false
-					return@setOnClickListener
-				}
-				setPref(action, isChecked, settings.right, settings.show)
-				for (otherAction in actions.keys) {
-					if (action == otherAction) {
-						continue
-					}
-					val o = getPref(otherAction)!!
-					if (o.left) {
-						setPref(otherAction, false, o.right, o.show)
-					}
-				}
-				(list.adapter as ListAdapter<*>).notifyDataSetChanged()
-			}
 			right.setOnClickListener {
 				val isChecked = right.isChecked
 				val settings = getPref(action)!!
@@ -199,10 +175,6 @@ object ConfigureFabsDialog {
 			.putBoolean("fab_${action}_right", right)
 			.putBoolean("fab_${action}_show", show)
 			.apply()
-	}
-
-	fun getLeftAction(): String? {
-		return actions.keys.firstOrNull { Preferences.isLeftAction(it) }
 	}
 
 	fun getRightAction(): String? {
